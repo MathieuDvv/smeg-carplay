@@ -1,0 +1,4 @@
+* text=auto
+*.inc linguist-language=C
+third_party/** linguist-vendored
+test/avc/*.h linguist-generated

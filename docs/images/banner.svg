@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" role="img" aria-label="SMEG CarPlay: a USB key, a phone and the car's own screen">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#1b2a49"/></linearGradient>
+    <linearGradient id="route" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#39d0b0"/><stop offset="1" stop-color="#4f9dff"/></linearGradient>
+  </defs>
+  <rect width="1200" height="380" rx="22" fill="url(#bg)"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="70" y="150" font-size="66" font-weight="700" fill="#ffffff">SMEG CarPlay</text>
+    <text x="72" y="200" font-size="25" fill="#b9c7e6">Wired CarPlay on the car's original screen.</text>
+    <text x="72" y="236" font-size="25" fill="#b9c7e6">It starts from a USB key and lives in RAM.</text>
+    <g font-size="17" font-weight="600" fill="#0b1020">
+      <rect x="72" y="272" width="118" height="36" rx="18" fill="#39d0b0"/><text x="131" y="296" text-anchor="middle">RAM only</text>
+      <rect x="202" y="272" width="146" height="36" rx="18" fill="#7fd6ff"/><text x="275" y="296" text-anchor="middle">No adapter</text>
+      <rect x="360" y="272" width="128" height="36" rx="18" fill="#ffd479"/><text x="424" y="296" text-anchor="middle">Plain C</text>
+    </g>
+  </g>
+  <rect x="690" y="60" width="440" height="262" rx="20" fill="#05070d" stroke="#53658f" stroke-width="3"/>
+  <rect x="712" y="82" width="396" height="218" rx="8" fill="#12203a"/>
+  <g stroke="#223a63" stroke-width="7" fill="none"><path d="M712 150 L1108 118"/><path d="M712 245 L1108 214"/><path d="M802 82 L842 300"/><path d="M968 82 L1002 300"/></g>
+  <path d="M752 282 C 812 258, 818 214, 852 208 S 952 206, 974 176 S 1040 132, 1076 110" stroke="url(#route)" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <circle cx="752" cy="282" r="10" fill="#ffffff"/><circle cx="1076" cy="110" r="12" fill="#ffd479"/>
+  <rect x="726" y="96" width="150" height="50" rx="10" fill="#1f8f79"/>
+  <path d="M746 132 v-12 q0 -8 8 -8 h14 m-7 -7 l8 7 l-8 7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="788" y="128" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff">300 m</text>
+</svg>

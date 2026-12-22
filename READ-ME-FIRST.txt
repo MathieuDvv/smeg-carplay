@@ -1,0 +1,8 @@
+WARNING
+
+This is a vibecoded solution (written largely with an AI assistant), tested on ONE car only.
+I am not responsible for any bricked head unit, or for any other damage, loss or accident.
+There is no warranty of any kind. You use it entirely at your own risk.
+
+Only for firmware SMEG5.4.B.R8. Try it parked, with the volume down.
+Read docs/safety.md and docs/install.md before you plug anything in.

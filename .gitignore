@@ -1,0 +1,13 @@
+/build/
+/dist/
+/my-key/
+__pycache__/
+
+# Never commit what belongs to a phone or a car
+CPAIR/
+*.PEM
+*.pem
+DEVKEY.XML
+CARPLAY*.LOG
+*.BIN
+*.bin
