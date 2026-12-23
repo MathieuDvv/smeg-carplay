@@ -184,15 +184,16 @@ static void check_echo(unsigned delay)
 static void check_call_cadence(void)
 {
     ub pcm[MIC_PCM], ref[MIC_PCM];
-    unsigned n = mic_samples, size = 3*mic_rate/400, seed = 42, amp[240], offset = 0;
+    unsigned n = mic_samples, size = 3*mic_rate/400, seed = 42, amp[480], offset = 0;
+    unsigned k20 = 20/mic_frame_ms;      /* same times for 10 ms frames */
     unsigned long long before = 0, after = 0;
     memset(&echo_state,0,sizeof echo_state);
     echo_state.gain = 256;
-    for (unsigned i = 0; i < 240; ++i) {
+    for (unsigned i = 0; i < 240*k20; ++i) {
         seed = 1664525u*seed + 1013904223u;
         amp[i] = 180 + (seed >> 24)*12;
     }
-    for (unsigned i = 0; i < 240; ++i) {
+    for (unsigned i = 0; i < 240*k20; ++i) {
         while (offset + size <= (i+1)*n) {
             for (unsigned j = 0; j < size; ++j) {
                 int v = amp[(offset+j)/n];
@@ -203,19 +204,19 @@ static void check_call_cadence(void)
             offset += size;
         }
         for (unsigned j = 0; j < n; ++j) {
-            int k = (int)(i*n+j) - (int)(n*173/10);
+            int k = (int)(i*n+j) - (int)(n*173*k20/10);
             int v = k < 0 ? 0 : (int)amp[k/n]/4;
             if (k >= (int)(3*n/2)) v += amp[(k-3*n/2)/n]/16;
-            if (i >= 190) v += 3500;
+            if (i >= 190*k20) v += 3500;
             if (j&4) v = -v;
-            if (i >= 100 && i < 190) before += v*v;
+            if (i >= 100*k20 && i < 190*k20) before += v*v;
             pcm[2*j] = (unsigned)v >> 8; pcm[2*j+1] = v;
         }
         echo_suppress(pcm);
         for (unsigned j = 0; j < n; ++j) {
             int v = (short)(pcm[2*j]<<8 | pcm[2*j+1]);
-            if (i >= 100 && i < 190) after += v*v;
-            if (i >= 191) assert(abs(v) >= 3500);
+            if (i >= 100*k20 && i < 190*k20) after += v*v;
+            if (i > 190*k20) assert(abs(v) >= 3500);
         }
     }
     printf("Call cadence %u Hz: fitted %u ms, residual energy %u%%\n",mic_rate,echo_state.delay*(mic_frame_ms/2),(unsigned)(100*after/before));
@@ -379,8 +380,8 @@ int main(void)
         while (mic_w != mic_r && mic_epoch) mic_pump();
         assert(sent && sent == mic_sent);
         assert(sent == (fmt == 0x4000 ? 2000 : 1000) && !mic_stale && !mic_errors);
-        check_echo(17);
-        check_echo(53);
+        check_echo(340/mic_frame_ms);
+        check_echo(1060/mic_frame_ms);
         check_call_cadence();
         clock_ms = mic_start_ms + 31000;
         mic_rx_ms = clock_ms;

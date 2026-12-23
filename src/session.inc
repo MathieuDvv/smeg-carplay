@@ -2,23 +2,23 @@
 static unsigned atou(const char *s) { unsigned v = 0; while (*s >= '0' && *s <= '9') v = v * 10 + (unsigned)(*s++ - '0'); return v; }
 
 /* Pair (the phone shows "Trust This Computer?"), StartSession, TLS, StartService for the CarPlay service. */
-static void pair_and_session(void)
+static int pair_and_session(void)      /* 1: the CarPlay service was reached, but the phone did not talk to us */
 {
     char val[100];
     unsigned n;
     if (!pem_rootc_n || !pem_rootk_n || !pem_hostc_n || !pem_devc_n || slen_(pair_buid) != 36 || slen_(pair_hostid) != 36) {
-        NOTE("no pairing files on the key (CPAIR): pairing stage skipped"); return;
+        NOTE("no pairing files on the key (CPAIR): pairing stage skipped"); return 0;
     }
     lk_label = 1; lk_tls = 0;
     if (!pair_flag) {
-        if (!tcp_connect(62078)) { NOTE("pair: no lockdown connection"); return; }
+        if (!tcp_connect(62078)) { NOTE("pair: no lockdown connection"); return 0; }
         lk_call("SetValue", "Key", "UntrustedHostBUID", "Value", pair_buid);
         unsigned pl = build_pair();
         NOTE("usb lockdown Pair (%u bytes)", pl);
         int ok = 0;
         for (int t = 0; t < 180 && !ok; ++t) {
             n = lk_xfer(pbuf, pl);
-            if (!n) { NOTE("Pair: no reply"); tcp_close(); return; }
+            if (!n) { NOTE("Pair: no reply"); tcp_close(); return 0; }
             if (xml_get(rep + 4, n, "Error", val, sizeof val)) {
                 if (has_text(val, "PairingDialogResponsePending")) {
                     if (t == 0) NOTE("Pair: TAP TRUST on the phone (and enter its passcode)");
@@ -26,44 +26,45 @@ static void pair_and_session(void)
                 }
                 NOTE("Pair refused: %.60s", val);
                 log_text("usb Pair reply:", rep + 4, n, 400);
-                tcp_close(); return;
+                tcp_close(); return 0;
             }
             ok = 1;
         }
-        if (!ok) { NOTE("Pair: no Trust tap within 3 minutes"); tcp_close(); return; }
+        if (!ok) { NOTE("Pair: no Trust tap within 3 minutes"); tcp_close(); return 0; }
         NOTE("Pair accepted by the phone");
         save_request(1, ROOT "/CPAIR/PAIRED.TXT", "paired\r\n", 8);
         tcp_close();
     }
-    if (!tcp_connect(62078)) { NOTE("session: no lockdown connection"); return; }
+    if (!tcp_connect(62078)) { NOTE("session: no lockdown connection"); return 0; }
     n = lk_call("StartSession", "HostID", pair_hostid, "SystemBUID", pair_buid);
-    if (!n) { NOTE("StartSession: no reply"); tcp_close(); return; }
+    if (!n) { NOTE("StartSession: no reply"); tcp_close(); return 0; }
     if (xml_get(rep + 4, n, "Error", val, sizeof val)) {
-        NOTE("StartSession refused: %.50s", val); log_text("usb StartSession reply:", rep + 4, n, 300); tcp_close(); return;
+        NOTE("StartSession refused: %.50s", val); log_text("usb StartSession reply:", rep + 4, n, 300); tcp_close(); return 0;
     }
     int ssl = xml_get(rep + 4, n, "EnableSessionSSL", val, sizeof val) && val[0] == 't';
     NOTE("StartSession ok, session TLS: %s", ssl ? "yes" : "no");
     if (ssl) {
-        if (!tls_open()) { NOTE("TLS handshake FAILED (see log)"); tls_close(); tcp_close(); return; }
+        if (!tls_open()) { NOTE("TLS handshake FAILED (see log)"); tls_close(); tcp_close(); return 0; }
         lk_tls = 1;
     }
     lk_label = 0;                                          /* StartService is sent without a Label */
     n = lk_call("StartService", "Service", "com.apple.carkit.service", 0, 0);
-    if (!n) { NOTE("StartService: no reply"); tls_close(); tcp_close(); return; }
+    if (!n) { NOTE("StartService: no reply"); tls_close(); tcp_close(); return 0; }
     if (xml_get(rep + 4, n, "Error", val, sizeof val)) {
-        NOTE("StartService refused: %.50s", val); log_text("usb StartService reply:", rep + 4, n, 300); tls_close(); tcp_close(); return;
+        NOTE("StartService refused: %.50s", val); log_text("usb StartService reply:", rep + 4, n, 300); tls_close(); tcp_close(); return 0;
     }
     unsigned port = xml_get(rep + 4, n, "Port", val, sizeof val) ? atou(val) : 0;
     int svc_ssl = xml_get(rep + 4, n, "EnableServiceSSL", val, sizeof val) && val[0] == 't';
     NOTE("carkit service: port %u, its TLS: %s", port, svc_ssl ? "yes" : "no");
     tls_close(); tcp_close();
-    if (!port) return;
-    if (!tcp_connect(port)) { NOTE("carkit service: no connection"); return; }
+    if (!port) return 0;
+    if (!tcp_connect(port)) { NOTE("carkit service: no connection"); return 1; }
     NOTE("carkit service connected");
-    int svc_ok = 1;
+    int svc_ok = 1, answered = 0;
     if (svc_ssl && !tls_open()) { NOTE("carkit TLS handshake FAILED (see log)"); svc_ok = 0; }
-    if (svc_ok) iap2_run();
+    if (svc_ok) answered = iap2_run();
     tls_close(); tcp_close();
+    return !answered;
 }
 
 /* Talk to the phone's USBMUX interface (class FF, subclass FE, protocol 02): version exchange, setup, TCP to the lockdown
@@ -134,5 +135,8 @@ static void phone_session(void *node, unsigned cfg_value, const unsigned char *c
     } else NOTE("no pair ids on the key (CPAIR/IDS.TXT): pairing stage skipped");
     tcp_close();
     /* Pairing and TLS. */
-    pair_and_session();
+    for (int t = 1; pair_and_session() && !mux_dead && !quit && t < 20; ++t) {
+        NOTE("carkit service: no conversation, trying again (%d)", t);
+        for (int i = 0; i < 20 && !quit; ++i) taskDelay(hz / 10);
+    }
 }

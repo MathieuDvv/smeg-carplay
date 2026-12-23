@@ -1,4 +1,5 @@
-/* Sound out: from the ring (audio.inc) to the head unit's sound driver, and the DSP registers this needs (docs/audio.md).
+/* Sound out: from the ring (audio.inc) to the head unit's sound driver, and the source select of the sound chip (docs/audio.md).
+ * The volume is in volume.inc.
  *
  * SAFETY. Every byte sent to the sound processor is listed in this file. They were each checked on the real chip. A wrong
  * value can mute the car or send a loud pop to the speakers. Do not add writes by guesswork. */
@@ -10,48 +11,47 @@ static int dsp_write(int bus, const unsigned char *bytes, unsigned n)
     I2cPkt p = I2C_PKT(0x1c, b, n, 0);
     return write(bus, &p, 28);
 }
-static int dsp_read16(int bus, unsigned reg, unsigned *v)      /* the data follows the three address bytes */
-{
-    unsigned char b[8] = { (unsigned char)(reg >> 16), (unsigned char)(reg >> 8), (unsigned char)reg };
-    I2cPkt p = I2C_PKT(0x1c, b, 2, 3);
-    int rc = read(bus, &p, 28);
-    *v = (unsigned)b[3] << 8 | b[4];
-    return rc;
-}
-
-/* The dial scales the volume the radio had when the module started: 9 steps of 3 dB, from -12 to +12 dB, and never above 0x800,
- * the highest value of the original volume curve. */
-enum { VOL_STEPS = 9, VOL_START = 4 };
-static unsigned volume_word(unsigned radio, unsigned step)
-{
-    static const unsigned short q8[VOL_STEPS] = { 64, 90, 128, 181, 256, 362, 512, 724, 1024 };
-    unsigned v = (radio * q8[step]) >> 8;
-    return v < 8 ? 8 : v > 0x800 ? 0x800 : v;
-}
 
 /* Copy up to one fragment out of the ring. Returns how many bytes of the ring that used.
  * The phone's clock and the sound chip's clock differ a little (measured: about 740 millionths), so on a long drive the ring
- * slowly fills up, the sound falls behind and finally packets are lost. When more than `high` is waiting, one frame in 1024 is
- * merged into its neighbour, which nobody hears, until the backlog is gone. */
-enum { FRAGMENT = 32768 };
+ * slowly fills up, the sound falls behind and finally packets are lost. When the driver is full and more than `high` is waiting, 10 to 30 ms are cut out:
+ * the piece is chosen so that the waves on both sides match, and the two ends are faded into each other over 10 ms. */
+enum { FRAGMENT = 32768, FADE = 480, CUT_MIN = 480, CUT_MAX = 1440 };
+static volatile unsigned stat_cuts;
+static unsigned ring_at(unsigned r, unsigned frame) { return aring_[((r >> 2) + frame) & (ARING / 4 - 1)]; }
+static int ring_mono(unsigned r, unsigned frame) { unsigned x = ring_at(r, frame); return ((short)(x >> 16) + (short)x) >> 4; }
+static unsigned best_cut(unsigned r)
+{
+    unsigned best = CUT_MIN, lowest = ~0u;
+    for (unsigned cut = CUT_MIN; cut <= CUT_MAX; cut += 4) {
+        unsigned diff = 0;
+        for (unsigned i = 0; i < FADE; i += 8) {
+            int d = ring_mono(r, i) - ring_mono(r, cut + i);
+            diff += (unsigned)(d < 0 ? -d : d);
+        }
+        if (diff < lowest) { lowest = diff; best = cut; }
+    }
+    return best;
+}
 static unsigned player_copy(unsigned *out, unsigned bytes, unsigned r, unsigned available, unsigned high)
 {
-    unsigned start = r, shorten = bytes == FRAGMENT && available > high;
-    for (unsigned i = 0; i < bytes / 4; ++i) {
-        unsigned x = aring_[(r >> 2) & (ARING / 4 - 1)];
-        r += 4;
-        if (shorten && (i & 1023) == 1023) {
-            unsigned y = aring_[(r >> 2) & (ARING / 4 - 1)];
-            int left = ((short)(x >> 16) + (short)(y >> 16)) / 2, right = ((short)x + (short)y) / 2;
-            x = ((unsigned)left & 0xffffu) << 16 | ((unsigned)right & 0xffffu);
-            r += 4;
+    unsigned start = r, i = 0;
+    if (bytes == FRAGMENT && available > high) {
+        unsigned cut = best_cut(r);
+        for (; i < FADE; ++i) {
+            unsigned x = ring_at(r, i), y = ring_at(r, cut + i);
+            int k = (int)i, left = ((short)(x >> 16) * (FADE - k) + (short)(y >> 16) * k) / FADE;
+            int right = ((short)x * (FADE - k) + (short)y * k) / FADE;
+            out[i] = ((unsigned)left & 0xffffu) << 16 | ((unsigned)right & 0xffffu);
         }
-        out[i] = x;
+        r += (cut + FADE) * 4;
+        ++stat_cuts;
     }
+    for (; i < bytes / 4; ++i, r += 4) out[i] = ring_at(r, 0);
     return r - start;
 }
 
-static volatile unsigned stat_player_stalls;
+static volatile unsigned stat_player_stalls, stat_write_gap;
 static int player_open(void)
 {
     int fd = open("/sound/dsp_mp3cd", 2, 0), rc = -1;
@@ -70,7 +70,6 @@ static int audio_task(void)
     static const unsigned char select[3][6] = {
         { 0x0d, 0x00, 0x6a, 0x00, 0x00, 0x27 }, { 0x0d, 0x00, 0x6a, 0x00, 0x00, 0x70 }, { 0x0d, 0x10, 0x2c, 0x00, 0xe5 } };
     static const unsigned char select_n[3] = { 6, 6, 5 };
-    static const unsigned char gain[2][5] = { { 0x0d, 0x10, 0x4f, 0x0f, 0xe0 }, { 0x0d, 0x12, 0xfa, 0x04, 0x02 } };
     static unsigned blk[FRAGMENT / 4];
 
     while (!pair_loaded && !quit) taskDelay(hz);
@@ -84,35 +83,22 @@ static int audio_task(void)
     }
     for (int i = 0; i < 3; ++i)
         if (dsp_write(bus, select[i], select_n[i]) < 0) { NOTE("audio: source select %d failed, errno 0x%x: sound stays off", i, errnoGet()); close(bus); return 0; }
+    close(bus);                                /* the volume is a task of its own (volume.inc): the bus can be slow */
     int sfd = player_open();
-    if (sfd < 0) { close(bus); return 0; }
+    if (sfd < 0) return 0;
 
-    unsigned radio = 0, step = VOL_START;
-    if (dsp_read16(bus, 0x0d1050, &radio) < 0) radio = 0;
-    NOTE("audio: radio volume %03x", radio);
-
-    unsigned offset = 0, used = 0, pending = 0, failures = 0, primed = 0, gain_done = 0, clear_left = 0;
+    unsigned offset = 0, used = 0, pending = 0, failures = 0, primed = 0, full = 0, clear_left = 0, wrote_at = 0, dry_at = 3 * now_ms(), gaps = 0;
+    /* dry_at: when the driver will have played everything, in thirds of a millisecond. A fragment is exactly 512 of them. */
     unsigned last_data = now_ms(), last_w = ar_w, epoch = aud_epoch, call = aud_call;
+    vol_call = (int)call;
     ar_r = ar_w;
     aud_on = 1;
     while (!quit) {
-        int turn = aud_take_dial();
-        if (turn && radio >= 8 && radio <= 0x800) {
-            int next = (int)step + turn;
-            if (next < 0) next = 0;
-            if (next > VOL_STEPS - 1) next = VOL_STEPS - 1;
-            if ((unsigned)next != step) {
-                step = (unsigned)next;
-                unsigned v = volume_word(radio, step);
-                unsigned char w[5] = { 0x0d, 0x10, 0x50, (unsigned char)(v >> 8), (unsigned char)v };
-                int rc = dsp_write(bus, w, 5);
-                NOTE("audio: volume step %u of 8 rc %d", step, rc);
-            }
-        }
         if (!pending && epoch != aud_epoch) {  /* a call starts or ends: drop what is left of the old sound */
             taskLock();
             ar_r = aud_cut;
             call = aud_call;
+            vol_call = (int)call;
             epoch = aud_epoch;
             taskUnlock();
             primed = 0;
@@ -121,34 +107,50 @@ static int audio_task(void)
         }
         unsigned w = ar_w, available = w - ar_r, now = now_ms();
         if (w != last_w) { last_w = w; last_data = now; }
-        int stalled = now - last_data >= 250;
-        /* The driver repeats its ring of six fragments when it runs dry. Overwrite it with silence, but give way to new data. */
-        unsigned prime = (call ? 2u : 4u) * FRAGMENT;
-        int clearing = clear_left && !available && stalled;
+        /* Nothing new: the driver still plays what it has. Only when that is nearly used up, silence has to follow. A pause of
+         * the network that is shorter than the reserve is not heard. */
+        int low = (int)(dry_at - 3 * now) < 3 * 100;
+        int stalled = now - last_data >= 250 && low;
+        unsigned prime = (call ? 2u : 7u) * FRAGMENT;
+        /* The driver repeats its ring of six fragments when it runs dry: after a pause, but also while the reserve is filled
+         * again after a call. Overwrite the ring with silence until there is enough to start. */
+        int clearing = !primed && clear_left && low && available < prime && !(available && stalled);
         if (!primed && !clearing) {
             if (available < prime && !(available && stalled)) { taskDelay(2); continue; }
+            if (call && !low) {
+                /* Up to a second of music is still playing. Speech behind it would be that late for the whole call. */
+                if (available > prime) ar_r = w - prime;
+                taskDelay(2);
+                continue;
+            }
             primed = 1;
         }
-        if (!gain_done && available >= prime) {
-            gain_done = 1;
-            int r1 = dsp_write(bus, gain[0], 5), r2 = dsp_write(bus, gain[1], 5);
-            NOTE("audio: playing, gain set rc %d %d", r1, r2);
-        }
+        if (available >= prime) vol_sounding = 1;      /* do not raise the volume before there is something to play */
         if (!pending && (clearing || available >= FRAGMENT || (primed && stalled))) {
             /* The driver takes whole fragments: fill up the last one with silence. */
-            unsigned bytes = available < FRAGMENT ? available : FRAGMENT;
-            used = player_copy(blk, bytes, ar_r, available, prime + (call ? 1u : 2u) * FRAGMENT);
+            unsigned bytes = clearing ? 0 : available < FRAGMENT ? available : FRAGMENT;
+            used = player_copy(blk, bytes, ar_r, available, full ? 3 * FRAGMENT : ARING);
             if (bytes < FRAGMENT) memset((unsigned char *)blk + bytes, 0, FRAGMENT - bytes);
             offset = 0;
             pending = 1;
         }
         if (!pending) { taskDelay(2); continue; }
-        unsigned left = FRAGMENT - offset;
+        unsigned left = FRAGMENT - offset, asked = now_ms();
         int rc = write(sfd, (unsigned char *)blk + offset, left);
         if (rc != (int)left && ++failures <= 12) NOTE("audio: sound write rc=%d of %u errno=0x%x", rc, left, rc < 0 ? errnoGet() : 0);
         if (rc > 0 && (unsigned)rc <= left) offset += (unsigned)rc;
         if (offset != FRAGMENT) { taskDelay(2); continue; }
         pending = 0;
+        /* A fragment lasts 171 ms and the driver holds six. Much more than that between two writes would be heard. */
+        now = now_ms();
+        if (used && wrote_at && now - wrote_at > stat_write_gap) stat_write_gap = now - wrote_at;
+        int over = (int)(3 * now - dry_at);
+        if (used && wrote_at && over > 60 && ++gaps <= 40) NOTE("audio: sound came %d ms too late, %u ms after the last", over / 3, now - wrote_at);
+        wrote_at = used ? now : 0;
+        dry_at = (over < 0 ? dry_at : 3 * now) + 512;
+        /* It holds six. If it made us wait it is full now, which also corrects the small difference between the two clocks. */
+        full = now - asked >= 10;
+        if (full || (int)(dry_at - 3 * now) > 6 * 512) dry_at = 3 * now + 6 * 512;
         if (used) { ar_r += used; clear_left = 6; }
         else {
             if (clear_left) --clear_left;
@@ -158,6 +160,5 @@ static int audio_task(void)
     }
     aud_on = 0;
     close(sfd);
-    close(bus);
     return 0;
 }

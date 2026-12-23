@@ -63,6 +63,7 @@ void ap_video_pump(void) { if (ap.vhold) ap_video_rx(0, 0); }
 #include "ncm.inc"
 #include "usb.inc"
 #include "mfi.inc"
+#include "volume.inc"
 #include "player.inc"
 #include "parking.inc"
 #include "screen.inc"
@@ -102,8 +103,9 @@ int carplayStart(void)
     start_task("tCarHealth", 90, 8192, health_task);
     start_task("tCarUsb", 100, 65536, usb_task);
     start_task("tCarChip", 110, 8192, chip_task);
-    start_task("tCarMic", 117, 16384, mic_task);     /* ahead of the player: the capture ring turns over in 42 ms */
-    start_task("tCarAudio", 118, 16384, audio_task);
+    start_task("tCarMic", 95, 16384, mic_task);      /* ahead of the player: the capture ring turns over in 42 ms */
+    start_task("tCarAudio", 96, 16384, audio_task);    /* sound goes ahead of the original application drawing its screens */
+    start_task("tCarVolume", 97, 16384, volume_task);
     start_task("tCarUi", 120, 32768, ui_task);
     start_task("tCarVid", 125, 196608, vid_task);
     start_task("tCarFile", 140, 8192, file_task);

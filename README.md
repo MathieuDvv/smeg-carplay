@@ -4,7 +4,7 @@
 <p align="center"><img src="docs/images/banner.svg" alt="SMEG CarPlay" width="100%"></p>
 
 <p align="center">
-  <img alt="version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-39d0b0">
+  <img alt="version 0.1.2" src="https://img.shields.io/badge/version-0.1.2-39d0b0">
   <img alt="licence GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-4f9dff">
   <img alt="firmware SMEG5.4.B.R8" src="https://img.shields.io/badge/firmware-SMEG5.4.B.R8-ffd479">
   <img alt="status experimental" src="https://img.shields.io/badge/status-experimental-ff7a7a">
@@ -28,9 +28,9 @@ There is no box to add and no wire to cut. The whole receiver, from the USB link
 | Picture | ✅ | 400×240 from the phone, doubled to the 800×480 screen. Up to 19 frames per second, fewer when a lot moves |
 | Touch | ✅ | |
 | Music and navigation voice | ✅ | 48 kHz stereo through the car's speakers |
-| Volume dial | ✅ | 9 steps around the volume the radio had |
+| Volume dial | 🟡 | New in 0.1.2: the radio's own steps and speed correction, up to its own maximum. Tested in the car up to step 22 of 30 |
 | Siri | ✅ | SRC on the dashboard or the steering wheel, or the button on the screen |
-| Phone calls | 🟡 | Work, but the microphone could go silent after a few minutes. 0.1.0 has a fix that is **not yet tested in a car** |
+| Phone calls | 🟡 | Work. The other person could hear an echo of themselves. 0.1.2 suppresses it more strongly, **not yet confirmed in a car** |
 | Parking sensors | ✅ | The original display takes the screen back while you reverse |
 | Back to the original system | ✅ | Press MENU, or pull the key and restart |
 | Key already in when the car starts | ❌ | No sound, and the unit sometimes restarts by itself. Always plug the key in *after* the radio is on |

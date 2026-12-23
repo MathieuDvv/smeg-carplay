@@ -19,7 +19,7 @@ def main():
         (temp / "now_ms.h").write_text(
             "static int hz = 500;\nstatic unsigned tick;\nstatic unsigned tickGet(void) { return tick; }\n"
             + log[start:log.index("\n}\n", start) + 3])
-        for name in ("clock", "touch", "airplay", "mic", "player"):
+        for name in ("clock", "touch", "airplay", "mic", "player", "session"):
             print("--", name, flush=True)
             program = temp / (name + ".exe")
             crypto = [str(MONO / "monocypher.c"), str(MONO / "optional/monocypher-ed25519.c")] if name in ("airplay", "mic") else []

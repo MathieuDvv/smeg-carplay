@@ -263,19 +263,19 @@ static int csm_next(unsigned *id, const unsigned char **body, unsigned *blen)
 
 /* Run the iAP2 conversation on the open carkit stream for as long as the phone keeps it open: link negotiation, identification,
  * MFi authentication with the car's own chip, subscriptions, and the request to start CarPlay on the network link. */
-static void iap2_run(void)
+static int iap2_run(void)      /* 1: the phone answered. 0: it did not, a new connection may help */
 {
     l_state = L_NEG; l_sent_seq = 99; l_last_acked = 99; l_last_rx = 0; l_have_rx = 0; l_syn_ok = 0; lrx_n = csm_n = csm_drop = 0;
     for (int i = 0; i < 6; ++i) unacked[i].used = 0;
     static const unsigned char marker[6] = { 0xff, 0x55, 0x02, 0x00, 0xee, 0x10 };
-    if (st_write(marker, 6)) { NOTE("iap2: cannot write to the carkit stream"); return; }
+    if (st_write(marker, 6)) { NOTE("iap2: cannot write to the carkit stream"); return 0; }
     l_send_syn();
-    unsigned next_syn = now_ms() + 500, deadline = now_ms() + 120000, n_msgs = 0;
+    unsigned next_syn = now_ms() + 500, deadline = now_ms() + 8000, n_msgs = 0;
     int ident_sent = 0, ident_ok = 0, was_normal = 0, stop = 0, stage2 = 0, stage3 = 0, want_start = 0; unsigned t4300 = 0, allowed_t = 0;
     const unsigned go_delay_ms = 10000;      /* fallback if the phone never reports that CarPlay is allowed */
     unsigned char rb[1024];
     NOTE("iap2: marker and SYN sent");
-    while (!stop && l_state != L_DEAD && (was_normal || (int)(now_ms() - deadline) < 0)) {      /* the 120 s limit is for a phone that never answers; a live link stays */
+    while (!stop && l_state != L_DEAD && (was_normal || (int)(now_ms() - deadline) < 0)) {      /* a phone answers within milliseconds, or not at all on this connection (car 143: silent for 46 s) */
         phone_act = tickGet();
         int n = st_read(rb, sizeof rb, 100);
         if (n < 0) { NOTE("iap2: the carkit stream closed"); break; }
@@ -325,4 +325,5 @@ static void iap2_run(void)
     }
     NOTE("iap2 finished: link %s, %u messages, identification sent %d accepted %d", l_state == L_NORMAL ? "up" : (l_state == L_DEAD ? "dead" : "never came up"), n_msgs, ident_sent, ident_ok);
     if (l_state == L_NEG) NOTE("iap2: the phone never answered our SYN");
+    return was_normal;
 }

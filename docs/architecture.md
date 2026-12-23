@@ -28,6 +28,7 @@ The module is one relocatable VxWorks object, `flying.out`. It runs beside the o
 | `airplay.inc` | The AirPlay receiver |
 | `video.inc`, `avcport/` | Decoding and painting |
 | `audio.inc`, `player.inc` | The sound queue and the sound device |
+| `volume.inc` | The volume, through the original application |
 | `mic.inc` | The microphone |
 | `touch.inc` | Touch, SRC, MENU, volume dial |
 | `parking.inc`, `screen.inc` | Parking display, start screens, the way back |
@@ -42,9 +43,11 @@ A lower number is more urgent. The order is the result of real problems, not of 
 | `tCarKeys` | 80 | MENU must always work |
 | `tCarHealth` | 90 | Must notice when the others are held up. Almost never runs |
 | `tCarUsb` | 100 | Attach and detach, then the iAP2 conversation |
-| `tCarChip`, `tCarNcm` | 110 | The network loop feeds everything below |
-| `tCarMic` | 117 | Its hardware ring turns over in 42 ms |
-| `tCarAudio` | 118 | Above video, or a slow picture makes the music stutter |
+| `tCarNcm` | 110, then 94 | The network loop feeds everything below. It moves up when sound begins to flow, after the heavy arithmetic of pairing |
+| `tCarChip` | 110 | Only needed while connecting |
+| `tCarMic` | 95 | Its hardware ring turns over in 42 ms |
+| `tCarAudio` | 96 | Above video, and above the drawing of the original application. That takes a whole second when the parking display appears |
+| `tCarVolume` | 97 | It uses the sound chip together with the original application and may not be held up in between |
 | `tCarUi` | 120 | Start screens, parking, key removal |
 | `tCarVid` | 125 | Takes all the time that is left |
 | `tCarFile` | 140 | Log and saved files |

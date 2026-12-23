@@ -480,7 +480,8 @@ static unsigned mic_first_ms, mic_last_ms, mic_max_gap, mic_stale;
  * and back off attenuation when the local voice exceeds predicted echo. */
 typedef struct {
     unsigned ref[512], pos, sum, count;
-    unsigned near_level[48], end[48], frames, delay, slope, gain, reduced, matches;
+    unsigned near_level[48], end[48], frames, delay, slope, gain, reduced, matches, rejected;
+    unsigned short votes[321];
 } CallEcho;
 static CallEcho echo_state;
 static void echo_reference(const ub *pcm, unsigned bytes)
@@ -520,10 +521,11 @@ static void echo_fit(CallEcho *e)
     yy -= sy*sy/(int)n;
     if (yy < (int)n*4) return;
     unsigned best = 0, lag = 0, slope = 0;
-    /* Search 100 to 1600 ms. Even at 48 kHz, the reference ring holds
+    /* The player waits for 341 ms of sound before it starts, so a
+     * shorter echo is a chance match (car: 190 ms). Search 300 to 1600 ms. Even at 48 kHz, the reference ring holds
      * the largest lag (320 bins) plus all 48 observation pairs. */
     unsigned bins = 20 / mic_frame_ms;
-    for (unsigned d = 10*bins; d <= 160*bins; ++d) {
+    for (unsigned d = 30*bins; d <= 160*bins; ++d) {
         /* Do not fit a local speech onset against the zero-filled
          * pre-call history. Require a complete reference window. */
         if (e->end[(e->frames - n) % 48] < d + 2) break;
@@ -538,11 +540,18 @@ static void echo_fit(CallEcho *e)
         unsigned score = (unsigned)xy*256 / (echo_root(xx)*echo_root(yy));
         if (score > best) { best = score; lag = d; slope = (unsigned)xy*256 / xx; }
     }
-    if (best >= 180 && slope && slope <= 512) {
-        e->delay = lag;
-        e->slope = slope;
-        ++e->matches;
-    }
+    if (best < 180 || !slope || slope > 512) return;
+    /* Speech looks alike at many delays. The real one keeps coming back: let the fits vote and forget slowly. */
+    unsigned top = 0;
+    for (unsigned d = 0; d <= 320; ++d) e->votes[d] -= (e->votes[d] + 15) / 16;
+    for (int k = -1; k <= 1; ++k)
+        if ((int)lag + k <= 320) e->votes[(int)lag + k] += (unsigned short)((best - 150) * (k ? 1 : 2));
+    for (unsigned d = 0; d <= 320; ++d) if (e->votes[d] > e->votes[top]) top = d;
+    ++e->matches;
+    unsigned apart = lag > top ? lag - top : top - lag;
+    if (apart > 2) { ++e->rejected; return; }
+    e->slope = e->delay && e->slope ? (3*e->slope + slope) / 4 : slope;
+    e->delay = top;
 }
 static void echo_suppress(ub *pcm)
 {
@@ -557,19 +566,28 @@ static void echo_suppress(ub *pcm)
     e->end[slot] = e->pos;
     if (e->frames >= 30 && !(e->frames % (200 / mic_frame_ms))) echo_fit(e);
     unsigned target = 256;
+    unsigned bins = 20 / mic_frame_ms;
     if (e->delay) {
-        unsigned end = e->pos - e->delay;
-        unsigned ref = echo_level(e, end);
-        for (int j = -2; j <= 2; ++j) {
-            unsigned r = echo_level(e, end+j);
+        unsigned end = e->pos - e->delay, ref = 0;
+        /* 20 ms early to 100 ms late: the cabin rings on after the voice stops. The late part counts for half. */
+        for (int j = -10*(int)bins; j <= 2; ++j) {
+            unsigned r = echo_level(e, end + j);
+            if (j < -2) r /= 2;
             if (r > ref) ref = r;
         }
         unsigned predicted = ref * e->slope / 256;
-        if (ref >= 6 && predicted >= 2 && level < 2*predicted + 4) {
-            unsigned low = predicted + 3;
-            target = level <= low ? 32 : 32 + 224*(level-low)/(predicted+1);
+        if (ref >= 4 && level < 2*predicted + 4) {
+            unsigned low = predicted + predicted/4 + 3;
+            target = level <= low ? 8 : 8 + 248*(level-low)/(predicted+1);
+            if (target > 256) target = 256;
             ++e->reduced;
         }
+    } else if (e->pos > 160*bins) {
+        /* Delay not known yet (the first seconds): half duplex. Quieter while the other side has just been speaking,
+         * unless the voice here is clearly as loud as the sound sent to the speakers. */
+        unsigned ref = 0;
+        for (unsigned j = 30*bins; j <= 70*bins; j += 2) { unsigned r = echo_level(e, e->pos - j); if (r > ref) ref = r; }
+        if (ref >= 6 && level < ref) { target = 48; ++e->reduced; }
     }
     if (target == 256 && e->gain == 256) return;
     int gain = e->gain, delta = (int)target - gain;
@@ -585,8 +603,8 @@ static void mic_stop(void)
     if (!mic_epoch) return;
     mic_epoch = 0;
     if (mic_call) {
-        APLOG("mic: echo delay %u ms, matches %u, reduced %u of %u frames",
-              echo_state.delay*(mic_frame_ms / 2), echo_state.matches, echo_state.reduced, echo_state.frames);
+        APLOG("mic: echo delay %u ms, loudness %u%%, matches %u (%u elsewhere), reduced %u of %u frames",
+              echo_state.delay*(mic_frame_ms / 2), echo_state.slope*100/256, echo_state.matches, echo_state.rejected, echo_state.reduced, echo_state.frames);
         crypto_wipe(&echo_state, sizeof echo_state);
     }
     mic_port = 0;

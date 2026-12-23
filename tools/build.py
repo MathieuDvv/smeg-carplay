@@ -17,7 +17,7 @@ SRC, THIRD = ROOT / "src", ROOT / "third_party"
 # Functions the module may use from the running kernel. Anything else in the result is a mistake: the loader would refuse it.
 KERNEL = set("""
 open close read write ioctl lseek errnoGet printf sprintf memcmp memcpy memmove memset strlen strncmp
-taskSpawn taskDelay taskLock taskUnlock taskNameToId tickGet sysClkRateGet sysTimestamp sysMemTop reboot cacheDmaMalloc cacheDmaFree
+taskSpawn taskPrioritySet taskDelay taskLock taskUnlock taskNameToId tickGet sysClkRateGet sysTimestamp sysMemTop reboot cacheDmaMalloc cacheDmaFree
 usbdClientRegister usbdDynamicAttachRegister usbdDescriptorGet usbdVendorSpecific usbdConfigurationSet usbdInterfaceSet
 usbdPipeCreate usbdPipeDestroy usbdTransfer usbdBusCountGet usbdRootNodeIdGet usbdHubPortCountGet usbdNodeIdGet
 usbIpodDrvUnInit usbIsochIpodDrvUnInit usbHstGetConfiguration usbHstSetConfiguration

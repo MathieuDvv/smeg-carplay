@@ -18,7 +18,13 @@ Each packet is encrypted and sent as RTP by the network task. One that is older 
 
 ## Echo
 
-The microphone hears the speakers. In a call, the module compares the loudness of both over time, estimates the delay, and turns the microphone down while only the other side is speaking. It lowers the volume, it does not subtract the echo. It gives way when you speak over it. It was tested with synthetic sound, and the real cabin is harder.
+The microphone hears the speakers, so without help the other person hears themselves again. In a call, the module compares the loudness of both over time:
+
+1. **Delay.** Every 200 ms it looks for the delay at which the microphone follows the phone's sound best. Speech looks alike at many delays, so the results vote and the one that keeps coming back wins. Less than 300 ms is impossible, because the player holds back 341 ms.
+2. **Suppression.** While only the other side speaks, the microphone is turned down by 30 dB, and for another 100 ms because the cabin rings on. It opens when you speak over it.
+3. **The first seconds**, before the delay is known, use a simpler rule: quieter while the other side was just speaking.
+
+It lowers the volume, it does not subtract the echo. In a simulated cabin with speech-like sound it takes away 25 dB, where 0.1.0 took 13 dB. The real cabin is harder.
 
 ## When it ends
 

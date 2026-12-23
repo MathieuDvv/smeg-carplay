@@ -12,6 +12,7 @@ extern unsigned long tickGet(void);
 extern int sysClkRateGet(void);
 extern unsigned sysTimestamp(void);
 extern int taskDelay(int);
+extern int taskPrioritySet(int, int);
 extern int taskSpawn(char *, int, int, int, FUNCPTR, int, int, int, int, int, int, int, int, int, int);
 extern int open(const char *, int, int);
 extern int close(int);

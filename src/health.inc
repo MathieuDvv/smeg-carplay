@@ -3,7 +3,7 @@
 static int health_task(void)
 {
     unsigned last = now_ms(), report = last, stalls = 0;
-    unsigned shown = 0, decoded = 0, packets = 0, dropped = 0, starved = 0;
+    unsigned shown = 0, decoded = 0, packets = 0, dropped = 0, starved = 0, cuts = 0;
     while (!quit) {
         taskDelay(hz / 10);
         unsigned now = now_ms(), late = now - last;
@@ -16,11 +16,11 @@ static int health_task(void)
         if (ncm_link_up) {
             NOTE("health: %u.%u fps shown, %u decoded, slowest %u ms, network pause %u ms",
                  (stat_shown - shown) / seconds, (stat_shown - shown) * 10 / seconds % 10, stat_decoded - decoded, stat_decode_max, stat_net_gap);
-            NOTE("health: sound %u packets, %u bad, %u lost, %u gaps, %u ms waiting, tx errors %u",
-                 ap.a_pkts - packets, ap.a_bad, aud_drop - dropped, stat_player_stalls - starved, (ar_w - ar_r) / 192, tx_fail);
+            NOTE("health: sound %u packets, %u bad, %u lost, %u gaps, %u ms waiting, longest %u ms between writes, %u cuts, tx errors %u",
+                 ap.a_pkts - packets, ap.a_bad, aud_drop - dropped, stat_player_stalls - starved, (ar_w - ar_r) / 192, stat_write_gap, stat_cuts - cuts, tx_fail);
         }
-        shown = stat_shown; decoded = stat_decoded; packets = ap.a_pkts; dropped = aud_drop; starved = stat_player_stalls;
-        stat_decode_max = stat_net_gap = 0;
+        shown = stat_shown; decoded = stat_decoded; packets = ap.a_pkts; dropped = aud_drop; starved = stat_player_stalls; cuts = stat_cuts;
+        stat_decode_max = stat_net_gap = stat_write_gap = 0;
     }
     return 0;
 }

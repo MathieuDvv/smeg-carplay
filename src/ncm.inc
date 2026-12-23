@@ -461,7 +461,7 @@ static int ncm_try(unsigned inst)
     { static const unsigned short ports[3] = { 7000, 7001, 7002 }; int sr = cpnet_start(nc.mac_us, ports, 3); NOTE("ncm: lwIP up, tcp 7000/7001/7002 and udp 7010-7013, rc=%d", sr); }
     { int mr = cpnet_mdns_start(); NOTE("mdns: listening on ff02::fb:5353, rc=%d", mr); mdns_announce(); }
     unsigned zero = 0, rxhead = 0, turn = now_ms();
-    int rx_rc = ncm_rx_post(rxhead);
+    int rx_rc = ncm_rx_post(rxhead), urgent = 0;
     if (!rx_rc) NOTE("ncm: one bulk read in flight, alternating buffers");
     while (!rx_rc && !quit && !mux_dead) {
         unsigned next_tick = now_ms();
@@ -488,6 +488,9 @@ static int ncm_try(unsigned inst)
         rx_rc = ncm_rx_post(next);
         if (touch_r != touch_w || siri_r != siri_w) touch_drain();
         if (act) ncm_parse_ntb(ncm_rx[rxhead].data, act);
+        /* The original application draws its parking display ahead of priority 110, for a whole second. The network stood still
+         * and that second of sound was lost. Only now: the arithmetic of pairing is over, it would hold up everything else. */
+        if (!urgent && ap.a_pkts) { urgent = 1; int pr = taskPrioritySet(0, 94); NOTE("ncm: sound is flowing, network priority 94, rc=%d", pr); }
         if (rx_rc || quit || mux_dead) break;
         rxhead = next;
         touch_drain(); if (mic_epoch) mic_pump(); nt_poll(); eth_poll();

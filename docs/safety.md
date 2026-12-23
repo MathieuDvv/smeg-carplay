@@ -14,9 +14,9 @@
 | | |
 | --- | --- |
 | Internal flash | No writes by the module. The original launcher adds lines to its own log |
-| Original software | Not patched. Some of its iPod drivers are shut down until the next restart |
+| Original software | Its code is not patched. One byte of its memory, the volume step, is changed while CarPlay runs. Some of its iPod drivers are shut down until the next restart |
 | Front-panel processor | Only listened to |
-| Sound chip | Five fixed writes and one volume register. All are listed in [Audio](audio.md) |
+| Sound chip | Three fixed writes. The volume is set by the original application's own function. See [Audio](audio.md) |
 | Authentication chip | Its documented registers |
 | Vehicle network | Not accessed. The parking state is read from the original application's memory |
 
