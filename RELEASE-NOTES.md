@@ -19,6 +19,6 @@ Start with `docs/install.md` and `docs/safety.md`.
 - Stronger echo suppression in calls.
 - If the phone does not answer when CarPlay starts, a new connection is made automatically.
 
-**Tested:** In one 6-minute session in one car: music through three parking displays without a gap or a lost packet, volume steps 12 to 22 without fighting the radio, Siri, and a call of 3.5 minutes without lost sound.
+**Tested:** In one 6-minute session in one car: music through three parking displays without a gap or a lost packet, volume steps 12 to 22 without fighting the radio, Siri, and a call of 3.5 minutes without lost sound. The other person still heard a slight echo, less than before. The car only moved a few metres.
 
-**Not confirmed in a car yet:** the top volume steps, the speed correction while driving, whether the other person still hears an echo, the automatic reconnect (it was not needed), long drives, and `setup_key.py`. The dial now gets much louder than before. Treat the first run like a test: parked, starting with the volume down. The full list is in `CHANGELOG.md`.
+**Not confirmed in a car yet:** the top volume steps, the speed correction while driving, the automatic reconnect (it was not needed), long drives, and `setup_key.py`. The dial now gets much louder than before. Treat the first run like a test: parked, starting with the volume down. The full list is in `CHANGELOG.md`.

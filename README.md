@@ -30,7 +30,7 @@ There is no box to add and no wire to cut. The whole receiver, from the USB link
 | Music and navigation voice | ✅ | 48 kHz stereo through the car's speakers |
 | Volume dial | 🟡 | New in 0.1.2: the radio's own steps and speed correction, up to its own maximum. Tested in the car up to step 22 of 30 |
 | Siri | ✅ | SRC on the dashboard or the steering wheel, or the button on the screen |
-| Phone calls | 🟡 | Work. The other person could hear an echo of themselves. 0.1.2 suppresses it more strongly, **not yet confirmed in a car** |
+| Phone calls | 🟡 | Work. The other person can still hear a slight echo of themselves, less than in 0.1.0 |
 | Parking sensors | ✅ | The original display takes the screen back while you reverse |
 | Back to the original system | ✅ | Press MENU, or pull the key and restart |
 | Key already in when the car starts | ❌ | No sound, and the unit sometimes restarts by itself. Always plug the key in *after* the radio is on |

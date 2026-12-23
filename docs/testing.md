@@ -38,11 +38,11 @@ The emulator used during development is a modified QEMU with the original firmwa
 | Volume steps up to the radio's maximum | ✅ | | up to step 22 of 30 |
 | Volume next to the speed correction of the radio | ✅ | | **not confirmed** |
 | No repeated sound after a call or a pause | ✅ | | **not confirmed** |
-| Stronger echo suppression | ✅ | | **not confirmed** |
+| Stronger echo suppression | ✅ | | less echo, not gone |
 | Clock drift and long drives | ✅ | | **not confirmed** |
 | New connection when the phone does not answer | ✅ | | **not confirmed** |
 | `tools/setup_key.py` | ✅ ² | | **not confirmed** |
 
-¹ 0.1.0 has been in the car: picture, touch, a call, and music worked, but the volume was too low, there was an echo in calls, and music stuttered at times. 0.1.1 got loud enough, but the volume jumped up and down and the sound was worse. 0.1.2: In one 6-minute session in one car: music through three parking displays without a gap or a lost packet, volume steps 12 to 22 without fighting the radio, Siri, and a call of 3.5 minutes without lost sound. **The rest of its fixes is not confirmed**, so treat the first run like a test: parked, starting with the volume down. The dial now reaches much louder levels than before.
+¹ 0.1.0 has been in the car: picture, touch, a call, and music worked, but the volume was too low, there was an echo in calls, and music stuttered at times. 0.1.1 got loud enough, but the volume jumped up and down and the sound was worse. 0.1.2: In one 6-minute session in one car: music through three parking displays without a gap or a lost packet, volume steps 12 to 22 without fighting the radio, Siri, and a call of 3.5 minutes without lost sound. The other person still heard a slight echo, less than before. The car only moved a few metres. **The rest of its fixes is not confirmed**, so treat the first run like a test: parked, starting with the volume down. The dial now reaches much louder levels than before.
 
 ² It makes the same receiver description as the one used in the car, and valid certificates.

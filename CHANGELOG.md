@@ -15,9 +15,9 @@ Every late sound write is now in the log with its time.
 
 ### Tested in a car
 
-In one 6-minute session in one car: music through three parking displays without a gap or a lost packet, volume steps 12 to 22 without fighting the radio, Siri, and a call of 3.5 minutes without lost sound.
+In one 6-minute session in one car: music through three parking displays without a gap or a lost packet, volume steps 12 to 22 without fighting the radio, Siri, and a call of 3.5 minutes without lost sound. The other person still heard a slight echo, less than before. The car only moved a few metres.
 
-Not confirmed yet: the top volume steps, the speed correction while driving, whether the other person still hears an echo, the automatic reconnect (it was not needed), long drives, and `setup_key.py`.
+Not confirmed yet: the top volume steps, the speed correction while driving, the automatic reconnect (it was not needed), long drives, and `setup_key.py`.
 
 ## 0.1.1
 
