@@ -1,5 +1,7 @@
 # Installing and pairing
 
+[Guide en français](installation-fr.md)
+
 ## Before you start
 
 - The firmware must be exactly **SMEG5.4.B.R8**. The module uses fixed addresses of that version, and on another one it could do anything. **Do not count on the unit to refuse it.** The `--firmware` option of `build.py` is for developers who have adapted those addresses.
@@ -7,6 +9,8 @@
 - Read [Safety](safety.md).
 
 ## 1. Prepare the key on a PC
+
+If you downloaded both [v0.1.2 archives](https://github.com/MathieuDvv/smeg-carplay/releases/tag/v0.1.2), extract them separately. Use the `FLYING` folder from the key archive instead of `build/key/FLYING`. Run only the last command below from the extracted source directory. To build the module yourself, run all three.
 
 ```sh
 pip install ziglang pillow

@@ -1,3 +1,5 @@
+[**Français**](docs/fr.md) · [Experimental release 0.1.2](https://github.com/MathieuDvv/smeg-carplay/releases/tag/v0.1.2) · [Discuss in English or French](https://github.com/MathieuDvv/smeg-carplay/discussions)
+
 > [!CAUTION]
 > **This is a vibecoded solution (written largely with an AI assistant), tested on ONE car only. I am not responsible for any bricked head unit, or for any other damage, loss or accident. No warranty. You use it entirely at your own risk.**
 
@@ -73,6 +75,10 @@ Each principle has its own short document:
 ## Quick start
 
 You need the exact firmware **SMEG5.4.B.R8**, a small FAT32 USB key, a data-capable phone cable, and a PC with Python 3 and OpenSSL 3.4 or newer.
+
+**Using the prerelease?** Read [Safety](docs/safety.md) first. Download both the `-key.zip` and `-source.zip` files from [v0.1.2](https://github.com/MathieuDvv/smeg-carplay/releases/tag/v0.1.2). The key archive supplies `FLYING`. In the extracted source directory, run only the last command below to create your own pairing folder. Follow [Installing and pairing](docs/install.md) for the two visits to the car.
+
+**Building from source?** Run all three commands.
 
 ```sh
 pip install ziglang pillow
